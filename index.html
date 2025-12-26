@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Saathvik's AI</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      color: #fff;
+    }
+
+    #box {
+      width: 600px;
+      height: 700px;
+      background-color: #111;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 0 20px #222;
+    }
+
+    #header { padding: 18px; border-bottom: 1px solid #333; font-weight: bold; font-size: 22px; text-align: center; }
+
+    #chat { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background-color: #111; }
+
+    .bubble { max-width: 90%; padding: 14px 18px; border-radius: 16px; word-wrap: break-word; line-height: 1.6; opacity: 0; position: relative; }
+
+    .user { align-self: flex-end; background-color: #fff; color: #000; border-bottom-right-radius: 4px; animation: fadeIn 0.3s forwards; white-space: pre-wrap; }
+
+    .ai { align-self: flex-start; background-color: #222; color: #fff; border-bottom-left-radius: 4px; border: 1px solid #fff; animation: fadeIn 0.3s forwards; white-space: pre-wrap; }
+
+    .ai .cursor { display: inline-block; width: 8px; background-color: #fff; animation: blink 1s steps(2, start) infinite; margin-left: 2px; }
+
+    @keyframes fadeIn { to { opacity: 1; } }
+    @keyframes blink { 0%,50% {opacity:1;} 50.01%,100% {opacity:0;} }
+
+    #inputBox { display: flex; padding: 12px; border-top: 1px solid #333; gap: 10px; background-color: #111; }
+    input { flex: 1; padding: 14px; border-radius: 14px; border: none; outline: none; background-color: #222; color: #fff; font-size: 15px; }
+    button { padding: 14px 18px; border-radius: 14px; border: none; background-color: #444; color: #fff; cursor: pointer; font-weight: bold; }
+    button:hover { background-color: #fff; color: #000; }
+  </style>
+</head>
+<body>
+
+<div id="box">
+  <div id="header"> Saathvik's AI</div>
+  <div id="chat"></div>
+
+  <div id="inputBox">
+    <input id="input" placeholder="Type a message..." />
+    <button onclick="send()">Send</button>
+    <button onclick="listen()">🎤</button>
+  </div>
+</div>
+
+<script>
+let name = localStorage.getItem("name") || "";
+let typingIndicator;
+
+// TTS
+function speak(text) {
+  const cleanText = text.replace(/\*|_|#|`/g, "").replace(/[\r\n]+/g, " ").replace(/ +/g, " ");
+  const msg = new SpeechSynthesisUtterance(cleanText);
+  speechSynthesis.speak(msg);
+}
+
+// Scroll chat
+function scrollChat() { document.getElementById("chat").scrollTop = document.getElementById("chat").scrollHeight; }
+
+// Show typing
+function showTyping() {
+  typingIndicator = document.createElement("div");
+  typingIndicator.className = "ai bubble";
+  typingIndicator.innerText = "Saathvik's AI is typing";
+  const cursor = document.createElement("span"); cursor.className = "cursor";
+  typingIndicator.appendChild(cursor);
+  document.getElementById("chat").appendChild(typingIndicator);
+  scrollChat();
+}
+
+// Remove typing
+function removeTyping() { if (typingIndicator) typingIndicator.remove(); }
+
+// Typewriter effect
+function typeMessage(element, text, speed = 25) {
+  element.innerText = "";
+  const cursor = document.createElement("span");
+  cursor.className = "cursor";
+  element.appendChild(cursor);
+  let i = 0;
+  const interval = setInterval(() => {
+    element.innerText = text.slice(0, i);
+    element.appendChild(cursor);
+    i++;
+    scrollChat();
+    if (i > text.length) clearInterval(interval);
+  }, speed);
+}
+
+// Send user message & AI response
+async function send() {
+  const inputEl = document.getElementById("input");
+  const input = inputEl.value.trim();
+  if (!input) return;
+
+  const chat = document.getElementById("chat");
+
+  // User bubble
+  const userMsg = document.createElement("div");
+  userMsg.className = "user bubble";
+  userMsg.innerText = input;
+  chat.appendChild(userMsg);
+  scrollChat();
+
+  inputEl.value = "";
+
+  showTyping();
+
+  try {
+    const res = await fetch("http://localhost:3000/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: input })
+    });
+    const data = await res.json();
+    removeTyping();
+
+    const aiMsg = document.createElement("div");
+    aiMsg.className = "ai bubble";
+    chat.appendChild(aiMsg);
+    typeMessage(aiMsg, data.reply);
+    speak(data.reply);
+
+  } catch (err) {
+    removeTyping();
+    console.error(err);
+    const errMsg = document.createElement("div");
+    errMsg.className = "ai bubble";
+    errMsg.innerText = "Error talking to AI.";
+    chat.appendChild(errMsg);
+    scrollChat();
+  }
+}
+
+// Voice input
+function listen() {
+  const rec = new webkitSpeechRecognition();
+  rec.onresult = e => { document.getElementById("input").value = e.results[0][0].transcript; send(); };
+  rec.start();
+}
+</script>
+
+</body>
+</html>
